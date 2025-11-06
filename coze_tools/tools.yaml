@@ -1,0 +1,215 @@
+
+# Coze plugin tools for growAI Jianying Assistant
+# Replace {{BASE_URL}} with your actual public URL (e.g., ngrok https URL)
+tools:
+  - name: createDraft
+    description: 创建剪映草稿（指定画布尺寸和帧率）
+    http:
+      method: POST
+      url: "{{BASE_URL}}/api/v1/draft/create"
+    input_schema:
+      type: object
+      required: [canvas_width, canvas_height]
+      properties:
+        canvas_width: { type: integer, minimum: 320, default: 1080 }
+        canvas_height: { type: integer, minimum: 320, default: 1920 }
+        fps: { type: integer, default: 30 }
+        title: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+    output_schema:
+      type: object
+      properties:
+        draft_id: { type: string }
+        project_path: { type: string }
+
+  - name: add_image
+    description: 向草稿添加图片片段
+    http:
+      method: POST
+      url: "{{BASE_URL}}/api/v1/draft/{draft_id}/add_image"
+    path_params:
+      draft_id: { type: string, required: true }
+    input_schema:
+      type: object
+      required: [image_path, position_sec, duration_sec]
+      properties:
+        image_path: { type: string }
+        position_sec: { type: number, minimum: 0 }
+        duration_sec: { type: number, minimum: 0.1 }
+        transform:
+          type: object
+          properties:
+            x: { type: number, default: 0 }
+            y: { type: number, default: 0 }
+            scale: { type: number, default: 1.0 }
+            rotation: { type: number, default: 0 }
+        style:
+          type: object
+          properties:
+            opacity: { type: number, default: 1.0 }
+    output_schema:
+      type: object
+      properties:
+        clip_id: { type: string }
+        track_index: { type: integer }
+
+  - name: add_audios
+    description: 添加音频到草稿
+    http:
+      method: POST
+      url: "{{BASE_URL}}/api/v1/draft/{draft_id}/add_audio"
+    path_params:
+      draft_id: { type: string, required: true }
+    input_schema:
+      type: object
+      required: [audio_path]
+      properties:
+        audio_path: { type: string }
+        position_sec: { type: number, default: 0.0 }
+        fade_in_sec: { type: number, default: 0.0 }
+        fade_out_sec: { type: number, default: 0.0 }
+        volume: { type: number, default: 1.0, minimum: 0, maximum: 1.0 }
+    output_schema:
+      type: object
+      properties:
+        clip_id: { type: string }
+
+  - name: add_captions
+    description: 批量添加字幕
+    http:
+      method: POST
+      url: "{{BASE_URL}}/api/v1/draft/{draft_id}/add_captions"
+    path_params:
+      draft_id: { type: string, required: true }
+    input_schema:
+      type: object
+      required: [captions]
+      properties:
+        captions:
+          type: array
+          items:
+            type: object
+            required: [text, start_sec, end_sec]
+            properties:
+              text: { type: string }
+              start_sec: { type: number, minimum: 0 }
+              end_sec: { type: number, minimum: 0 }
+        style:
+          type: object
+          properties:
+            font_family: { type: string, default: "PingFang SC" }
+            font_size: { type: integer, default: 48 }
+            color: { type: string, default: "#FFFFFF" }
+            stroke_color: { type: string, default: "#000000" }
+            stroke_width: { type: integer, default: 2 }
+        position:
+          type: object
+          properties:
+            x: { type: number, default: 540 }
+            y: { type: number, default: 1720 }
+    output_schema:
+      type: object
+      properties:
+        count: { type: integer }
+
+  - name: add_videos
+    description: 添加视频片段（可裁切）
+    http:
+      method: POST
+      url: "{{BASE_URL}}/api/v1/draft/{draft_id}/add_video"
+    path_params:
+      draft_id: { type: string, required: true }
+    input_schema:
+      type: object
+      required: [video_path]
+      properties:
+        video_path: { type: string }
+        trim_in_sec: { type: number, default: 0.0 }
+        trim_out_sec: { type: number, default: -1.0, description: "-1 表示到尾" }
+        position_sec: { type: number, default: 0.0 }
+        transform:
+          type: object
+          properties:
+            x: { type: number, default: 0 }
+            y: { type: number, default: 0 }
+            scale: { type: number, default: 1.0 }
+    output_schema:
+      type: object
+      properties:
+        clip_id: { type: string }
+
+  - name: add_effects
+    description: 给片段或轨道添加特效
+    http:
+      method: POST
+      url: "{{BASE_URL}}/api/v1/draft/{draft_id}/add_effects"
+    path_params:
+      draft_id: { type: string, required: true }
+    input_schema:
+      type: object
+      required: [target, effects]
+      properties:
+        target:
+          type: object
+          required: [type]
+          properties:
+            type: { type: string, enum: ["clip", "track"] }
+            clip_id: { type: string }
+            track_index: { type: integer }
+        effects:
+          type: array
+          items:
+            type: object
+            required: [effect_id]
+            properties:
+              effect_id: { type: string }
+              params:
+                type: object
+                additionalProperties: true
+    output_schema:
+      type: object
+      properties:
+        applied_count: { type: integer }
+
+  - name: str_array
+    description: 文本分隔转数组
+    http:
+      method: POST
+      url: "{{BASE_URL}}/api/v1/utils/str_to_array"
+    input_schema:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        sep: { type: string, default: "|" }
+    output_schema:
+      type: object
+      properties:
+        array:
+          type: array
+          items: { type: string }
+
+  - name: get_timelines
+    description: 获取草稿中的时间线信息（音频/视频/字幕）
+    http:
+      method: GET
+      url: "{{BASE_URL}}/api/v1/draft/{draft_id}/timelines"
+    path_params:
+      draft_id: { type: string, required: true }
+    query_params:
+      type: { type: string, enum: ["audio", "video", "caption"], default: "audio" }
+    output_schema:
+      type: object
+      properties:
+        draft_id: { type: string }
+        timelines:
+          type: array
+          items:
+            type: object
+            properties:
+              clip_id: { type: string }
+              start_sec: { type: number }
+              end_sec: { type: number }
+              path: { type: string }

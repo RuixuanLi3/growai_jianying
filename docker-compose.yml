@@ -1,0 +1,15 @@
+
+version: "3.9"
+services:
+  jianying-api:
+    build: .
+    container_name: jianying-api
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./projects:/workspace/projects
+      - ./assets:/workspace/assets
+      - ./:/workspace
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=INFO
